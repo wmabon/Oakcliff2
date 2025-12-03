@@ -1,0 +1,5 @@
+{
+  "name": "Lawrence-Munger Analyst",
+  "description": "A variant perception financial analysis engine based on the Lawrence-Munger protocol, utilizing Gemini 2.5 Flash with Grounding for deep primary research.",
+  "requestFramePermissions": []
+}
