@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User model for authentication
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // User's research data
+  portfolioHoldings  PortfolioHolding[]
+  watchlistItems     WatchlistItem[]
+  notes              Note[]
+  screeningFilters   ScreeningFilter[]
+}
+
+// Superinvestor model
+model Superinvestor {
+  id              String    @id @default(cuid())
+  cik             String    @unique  // SEC CIK number
+  name            String
+  firm            String
+  description     String?
+  imageUrl        String?
+  totalValue      Float     @default(0)
+  holdingsCount   Int       @default(0)
+  lastUpdated     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  filings         Filing[]
+}
+
+// 13F Filing model
+model Filing {
+  id              String    @id @default(cuid())
+  superinvestorId String
+  superinvestor   Superinvestor @relation(fields: [superinvestorId], references: [id], onDelete: Cascade)
+  filingDate      DateTime
+  periodOfReport  DateTime
+  accessionNumber String    @unique
+  totalValue      Float
+  holdingsCount   Int
+  createdAt       DateTime  @default(now())
+
+  holdings        Holding[]
+}
+
+// Individual holding in a filing
+model Holding {
+  id              String    @id @default(cuid())
+  filingId        String
+  filing          Filing    @relation(fields: [filingId], references: [id], onDelete: Cascade)
+  cusip           String
+  ticker          String?
+  companyName     String
+  shares          Float
+  value           Float
+  percentOfPortfolio Float
+  changeInShares  Float     @default(0)
+  changeType      String?   // 'NEW', 'ADD', 'REDUCE', 'SOLD', 'UNCHANGED'
+  createdAt       DateTime  @default(now())
+
+  @@index([cusip])
+  @@index([ticker])
+}
+
+// Stock model for aggregating data across investors
+model Stock {
+  id              String    @id @default(cuid())
+  cusip           String    @unique
+  ticker          String?
+  companyName     String
+  sector          String?
+  industry        String?
+  investorCount   Int       @default(0)
+  totalShares     Float     @default(0)
+  totalValue      Float     @default(0)
+  lastUpdated     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([ticker])
+}
+
+// Activity/Timeline entry for recent activity feed
+model Activity {
+  id              String    @id @default(cuid())
+  type            String    // 'BUY', 'SELL', 'NEW_POSITION', 'EXIT_POSITION', 'INCREASE', 'DECREASE'
+  superinvestorId String?
+  superinvestorName String
+  ticker          String?
+  companyName     String
+  shares          Float
+  value           Float
+  changePercent   Float?
+  filingDate      DateTime
+  createdAt       DateTime  @default(now())
+
+  @@index([filingDate])
+  @@index([ticker])
+}
+
+// User's portfolio holdings for comparison
+model PortfolioHolding {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticker          String
+  companyName     String?
+  shares          Float
+  avgCost         Float?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, ticker])
+}
+
+// User's watchlist
+model WatchlistItem {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticker          String?
+  superinvestorId String?
+  type            String    // 'STOCK' or 'INVESTOR'
+  createdAt       DateTime  @default(now())
+
+  @@unique([userId, ticker, superinvestorId])
+}
+
+// User's research notes
+model Note {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticker          String?
+  superinvestorId String?
+  title           String?
+  content         String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([ticker])
+  @@index([superinvestorId])
+}
+
+// Saved screening filters
+model ScreeningFilter {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  filters         String    // JSON string of filter criteria
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
